@@ -730,6 +730,7 @@
       var invitationAudio = document.getElementById('invitation-audio');
       var audioFadeFrame = 0;
       var playRequestId = 0;
+      var audioPrimed = false;
       var targetAudioVolume = 0.75;
       var isSoundPlaying = false;
       var isAnimating = false;
@@ -816,6 +817,24 @@
         audioFadeFrame = requestAnimationFrame(step);
       }
 
+      function primeInvitationAudio() {
+        var requestId = ++playRequestId;
+        invitationAudio.volume = 0;
+        var playPromise = invitationAudio.play();
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise.then(function () {
+            if (requestId !== playRequestId || invitationAudio.paused) return;
+            audioPrimed = true;
+          }).catch(function (error) {
+            if (requestId !== playRequestId) return;
+            audioPrimed = false;
+            console.error('تعذر تجهيز تشغيل الصوت:', error);
+          });
+        } else {
+          audioPrimed = true;
+        }
+      }
+
       function playInvitationAudio(resetToStart) {
         var requestId = ++playRequestId;
         if (resetToStart) {
@@ -840,6 +859,7 @@
 
       function stopInvitationAudio() {
         playRequestId++;
+        audioPrimed = false;
         if (audioFadeFrame) {
           cancelAnimationFrame(audioFadeFrame);
           audioFadeFrame = 0;
@@ -869,7 +889,8 @@
       async function openInvitation() {
         if (isAnimating) return;
         isAnimating = true;
-        playInvitationAudio(true);
+        toggleSoundBtn.disabled = true;
+        primeInvitationAudio();
 
         openSealBtn.classList.add('is-open');
         await waitForAnimation(900);
@@ -891,7 +912,15 @@
 
         await waitForAnimation(1700);
         envelopeView.hidden = true;
+        toggleSoundBtn.disabled = false;
         isAnimating = false;
+        if (audioPrimed && !invitationAudio.paused) {
+          invitationAudio.currentTime = 0;
+          setAudioState(true);
+          fadeAudioIn();
+        } else {
+          playInvitationAudio(true);
+        }
       }
 
       async function closeInvitation() {
