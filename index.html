@@ -736,6 +736,7 @@
       var targetAudioVolume = 0.75;
       var isSoundPlaying = false;
       var isAnimating = false;
+      var audioPrimed = false;
       invitationAudio.volume = 0;
 
       var target = new Date('2027-01-19T19:30:00').getTime();
@@ -819,6 +820,33 @@
         audioFadeFrame = requestAnimationFrame(step);
       }
 
+      function primeInvitationAudio() {
+        var requestId = ++playRequestId;
+        invitationAudio.currentTime = 0;
+        invitationAudio.volume = 0;
+        setAudioState(false);
+
+        var playPromise = invitationAudio.play();
+        audioPrimed = true;
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise.then(function () {
+            if (requestId !== playRequestId) return;
+            audioPrimed = true;
+          }).catch(function () {
+            if (requestId !== playRequestId) return;
+            audioPrimed = false;
+          });
+        } else {
+          audioPrimed = true;
+        }
+      }
+
+      function activatePrimedInvitationAudio() {
+        if (!audioPrimed || invitationAudio.paused) return;
+        setAudioState(true);
+        fadeAudioIn();
+      }
+
       function playInvitationAudio(resetToStart) {
         if (scheduledAudioStart) {
           clearTimeout(scheduledAudioStart);
@@ -850,6 +878,7 @@
           clearTimeout(scheduledAudioStart);
           scheduledAudioStart = 0;
         }
+        audioPrimed = false;
         playRequestId++;
         if (audioFadeFrame) {
           cancelAnimationFrame(audioFadeFrame);
@@ -881,7 +910,7 @@
         if (isAnimating) return;
         isAnimating = true;
         toggleSoundBtn.disabled = true;
-        stopInvitationAudio();
+        primeInvitationAudio();
 
         openSealBtn.classList.add('is-open');
         await waitForAnimation(900);
@@ -908,7 +937,7 @@
         scheduledAudioStart = setTimeout(function () {
           scheduledAudioStart = 0;
           if (!envelopeView.hidden || openedView.hidden || window.location.hash === '#rsvp') return;
-          playInvitationAudio(true);
+          activatePrimedInvitationAudio();
         }, 2000);
       }
 
@@ -1022,6 +1051,10 @@
 
       function syncPageRoute() {
         var showMessages = window.location.hash === '#rsvp';
+        if (showMessages) {
+          window.location.replace('rsvp.html');
+          return;
+        }
         messagesPageOverlay.hidden = !showMessages;
         document.title = showMessages
           ? 'شريف وآلاء | الرسائل'
