@@ -731,6 +731,7 @@
       var soundStatus = document.getElementById('sound-status');
       var invitationAudio = document.getElementById('invitation-audio');
       var audioFadeFrame = 0;
+      var scheduledAudioStart = 0;
       var playRequestId = 0;
       var targetAudioVolume = 0.75;
       var isSoundPlaying = false;
@@ -819,6 +820,10 @@
       }
 
       function playInvitationAudio(resetToStart) {
+        if (scheduledAudioStart) {
+          clearTimeout(scheduledAudioStart);
+          scheduledAudioStart = 0;
+        }
         var requestId = ++playRequestId;
         if (resetToStart) {
           invitationAudio.currentTime = 0;
@@ -841,6 +846,10 @@
       }
 
       function stopInvitationAudio() {
+        if (scheduledAudioStart) {
+          clearTimeout(scheduledAudioStart);
+          scheduledAudioStart = 0;
+        }
         playRequestId++;
         if (audioFadeFrame) {
           cancelAnimationFrame(audioFadeFrame);
@@ -872,7 +881,7 @@
         if (isAnimating) return;
         isAnimating = true;
         toggleSoundBtn.disabled = true;
-        playInvitationAudio(true);
+        stopInvitationAudio();
 
         openSealBtn.classList.add('is-open');
         await waitForAnimation(900);
@@ -896,6 +905,11 @@
         envelopeView.hidden = true;
         toggleSoundBtn.disabled = false;
         isAnimating = false;
+        scheduledAudioStart = setTimeout(function () {
+          scheduledAudioStart = 0;
+          if (!envelopeView.hidden || openedView.hidden || window.location.hash === '#rsvp') return;
+          playInvitationAudio(true);
+        }, 2000);
       }
 
       async function closeInvitation() {
