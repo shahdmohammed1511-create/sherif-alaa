@@ -168,12 +168,14 @@
     }
     .live-card-emerge {
       opacity: 0;
-      transform: translateY(105%) scale(0.94);
-      transition: opacity 2200ms cubic-bezier(0.22, 1, 0.36, 1), transform 2300ms cubic-bezier(0.22, 1, 0.36, 1);
+      transform: translateY(64%) scale(0.96);
+      transform-origin: center bottom;
+      will-change: transform, opacity;
+      transition: opacity 1800ms cubic-bezier(0.22, 1, 0.36, 1), transform 1800ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .live-card-emerge.is-active {
       opacity: 1;
-      transform: translateY(-4%) scale(1.38);
+      transform: translateY(0) scale(1);
     }
     .seal-pop {
       transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1), opacity 900ms ease-out;
@@ -730,7 +732,6 @@
       var invitationAudio = document.getElementById('invitation-audio');
       var audioFadeFrame = 0;
       var playRequestId = 0;
-      var audioPrimed = false;
       var targetAudioVolume = 0.75;
       var isSoundPlaying = false;
       var isAnimating = false;
@@ -817,24 +818,6 @@
         audioFadeFrame = requestAnimationFrame(step);
       }
 
-      function primeInvitationAudio() {
-        var requestId = ++playRequestId;
-        invitationAudio.volume = 0;
-        var playPromise = invitationAudio.play();
-        if (playPromise && typeof playPromise.then === 'function') {
-          playPromise.then(function () {
-            if (requestId !== playRequestId || invitationAudio.paused) return;
-            audioPrimed = true;
-          }).catch(function (error) {
-            if (requestId !== playRequestId) return;
-            audioPrimed = false;
-            console.error('تعذر تجهيز تشغيل الصوت:', error);
-          });
-        } else {
-          audioPrimed = true;
-        }
-      }
-
       function playInvitationAudio(resetToStart) {
         var requestId = ++playRequestId;
         if (resetToStart) {
@@ -859,7 +842,6 @@
 
       function stopInvitationAudio() {
         playRequestId++;
-        audioPrimed = false;
         if (audioFadeFrame) {
           cancelAnimationFrame(audioFadeFrame);
           audioFadeFrame = 0;
@@ -890,7 +872,7 @@
         if (isAnimating) return;
         isAnimating = true;
         toggleSoundBtn.disabled = true;
-        primeInvitationAudio();
+        playInvitationAudio(true);
 
         openSealBtn.classList.add('is-open');
         await waitForAnimation(900);
@@ -914,13 +896,6 @@
         envelopeView.hidden = true;
         toggleSoundBtn.disabled = false;
         isAnimating = false;
-        if (audioPrimed && !invitationAudio.paused) {
-          invitationAudio.currentTime = 0;
-          setAudioState(true);
-          fadeAudioIn();
-        } else {
-          playInvitationAudio(true);
-        }
       }
 
       async function closeInvitation() {
@@ -1051,6 +1026,7 @@
       }
 
       window.addEventListener('hashchange', syncPageRoute);
+      window.addEventListener('pageshow', syncPageRoute);
       syncPageRoute();
     })();
   </script>
